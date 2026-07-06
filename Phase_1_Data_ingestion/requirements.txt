@@ -1,0 +1,4 @@
+websockets>=11.0
+confluent-kafka>=2.3.0
+fastavro>=1.8.0
+python-dotenv>=1.0.0
