@@ -60,3 +60,7 @@ desktop.ini
 
 # Bao cao hang ngay
 reports/
+
+# Thu muc gia lap Hadoop local tren Windows
+hadoop/
+

@@ -37,13 +37,20 @@ def get_producer_settings():
     coins_raw = os.getenv("BINANCE_COINS", "btcusdt,ethusdt,solusdt")
     coins_list = [coin.strip().lower() for coin in coins_raw.split(",") if coin.strip()]
     
-    schema_path = os.getenv("AVRO_SCHEMA_PATH", "../schemas/trade_schema.avsc")
+    schema_path = os.getenv("AVRO_SCHEMA_PATH", "schemas/trade_schema.avsc")
     
-    # If the path is relative, ensure it is absolute relative to this file
+    # Su dung duong dan tuong doi neu co
     if not os.path.isabs(schema_path):
-        current_dir = os.path.dirname(os.path.abspath(__file__))
-        schema_path = os.path.abspath(os.path.join(current_dir, schema_path))
-        
+        if os.path.exists(schema_path):
+            pass
+        elif os.path.exists(os.path.join("Phase_1_Data_ingestion", schema_path)):
+            schema_path = os.path.join("Phase_1_Data_ingestion", schema_path)
+        elif os.path.exists(os.path.join("..", schema_path)):
+            schema_path = os.path.join("..", schema_path)
+        else:
+            # Fallback ve mac dinh dang tuong doi
+            schema_path = "schemas/trade_schema.avsc"
+            
     return {
         'topic': os.getenv("KAFKA_TOPIC", "crypto-trades"),
         'coins': coins_list,
