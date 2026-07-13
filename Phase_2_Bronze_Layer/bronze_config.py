@@ -41,20 +41,20 @@ def get_bronze_config():
         else:
             schema_path = os.path.join("schemas", "trade_schema.avsc")
             
-    aws_access_key = os.getenv("AWS_ACCESS_KEY_ID")
-    aws_secret_key = os.getenv("AWS_SECRET_ACCESS_KEY")
-    bucket_name = os.getenv("S3_BUCKET_NAME", "crypto-project-bucket")
+    storage_account_name = os.getenv("AZURE_STORAGE_ACCOUNT_NAME", "cryptodata2026")
+    storage_account_key = os.getenv("AZURE_STORAGE_ACCOUNT_KEY")
+    bronze_container = os.getenv("AZURE_BRONZE_CONTAINER", "bronze")
     
-    # Path trên S3
-    s3_bronze_path = f"s3a://{bucket_name}/bronze/"
-    s3_checkpoint_path = f"s3a://{bucket_name}/checkpoints/bronze/"
+    # Path trên ADLS Gen2
+    adls_bronze_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/trades/"
+    adls_checkpoint_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/checkpoints/bronze/"
     
     return {
         "kafka_bootstrap_servers": kafka_bootstrap_servers,
         "kafka_topic": kafka_topic,
         "schema_path": schema_path,
-        "aws_access_key": aws_access_key,
-        "aws_secret_key": aws_secret_key,
-        "s3_bronze_path": s3_bronze_path,
-        "s3_checkpoint_path": s3_checkpoint_path
+        "storage_account_name": storage_account_name,
+        "storage_account_key": storage_account_key,
+        "adls_bronze_path": adls_bronze_path,
+        "adls_checkpoint_path": adls_checkpoint_path
     }

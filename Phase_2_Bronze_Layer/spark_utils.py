@@ -3,9 +3,9 @@ from pyspark.sql import SparkSession
 from pyspark.sql.functions import col
 from pyspark.sql.avro.functions import from_avro
 
-def get_spark_session(app_name, aws_access_key, aws_secret_key):
+def get_spark_session(app_name, storage_account_name, storage_account_key):
     """
-    Khởi tạo SparkSession và cấu hình cac connector cho Kafka, S3 và Avro
+    Khởi tạo SparkSession và cấu hình các connector cho Kafka, Azure ADLS Gen2 và Avro
     """
     import os
     # Thiết lập thư mục Hadoop giả lập cho Windows (chứa winutils.exe và hadoop.dll)
@@ -18,11 +18,9 @@ def get_spark_session(app_name, aws_access_key, aws_secret_key):
     os.environ["HADOOP_HOME"] = hadoop_home_abs
     os.environ["PATH"] = os.path.join(hadoop_home_abs, "bin") + os.pathsep + os.environ.get("PATH", "")
 
-
-
     packages = [
         "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0",
-        "org.apache.hadoop:hadoop-aws:3.3.4",
+        "org.apache.hadoop:hadoop-azure:3.3.4",
         "org.apache.spark:spark-avro_2.12:3.5.0"
     ]
     
@@ -32,15 +30,10 @@ def get_spark_session(app_name, aws_access_key, aws_secret_key):
         .config("spark.streaming.stopActiveGracefullyOnShutdown", "true") \
         .getOrCreate()
         
-    # Cấu hình quyền truy cập AWS S3 trong Hadoop
+    # Cấu hình quyền truy cập Azure ADLS Gen2 trong Hadoop
     hadoop_conf = spark._jsc.hadoopConfiguration()
-    hadoop_conf.set("fs.s3a.access.key", aws_access_key)
-    hadoop_conf.set("fs.s3a.secret.key", aws_secret_key)
-    hadoop_conf.set("fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
-    hadoop_conf.set("fs.s3a.endpoint", "s3.ap-southeast-1.amazonaws.com")
-    
-    # Bỏ qua SSL verify nếu cần thiết (tranh lỗi SSL certificate với AWS S3 ở một số môi trường)
-    hadoop_conf.set("fs.s3a.connection.ssl.enabled", "true")
+    hadoop_conf.set(f"fs.azure.account.key.{storage_account_name}.dfs.core.windows.net", storage_account_key)
+    hadoop_conf.set("fs.abfs.impl", "org.apache.hadoop.fs.azurebfs.AzureBlobFileSystem")
     
     return spark
 

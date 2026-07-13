@@ -36,26 +36,25 @@ def validate_data(df):
 def main():
     config = get_silver_config()
     
-    # Kiểm tra quyền AWS
-    if not config["aws_access_key"] or config["aws_access_key"] == "your_access_key_id" or \
-       not config["aws_secret_key"] or config["aws_secret_key"] == "your_secret_access_key":
-        logger.error("Lỗi: Vui lòng điền đầy đủ thông tin AWS credentials vào file .env!")
+    # Kiểm tra quyền Azure
+    if not config["storage_account_name"] or not config["storage_account_key"]:
+        logger.error("Lỗi: Vui lòng điền đầy đủ thông tin Azure Storage credentials vào file .env!")
         sys.exit(1)
         
     logger.info("----- KHỞI ĐỘNG SILVER STREAMING JOB -----")
-    logger.info(f"Đọc dữ liệu Bronze: {config['s3_bronze_path']}")
-    logger.info(f"Ghi dữ liệu Silver (Delta): {config['s3_silver_path']}")
-    logger.info(f"Ghi dữ liệu lỗi (DLQ): {config['s3_dlq_path']}")
+    logger.info(f"Đọc dữ liệu Bronze: {config['adls_bronze_path']}")
+    logger.info(f"Ghi dữ liệu Silver (Delta): {config['adls_silver_path']}")
+    logger.info(f"Ghi dữ liệu lỗi (DLQ): {config['adls_dlq_path']}")
     
     spark = get_spark_session(
         app_name="Binance-Silver-Job",
-        aws_access_key=config["aws_access_key"],
-        aws_secret_key=config["aws_secret_key"]
+        storage_account_name=config["storage_account_name"],
+        storage_account_key=config["storage_account_key"]
     )
     
     # Đọc batch 1 lần để lấy schema từ Parquet (Yêu cầu của Spark Streaming với thư mục)
     try:
-        sample_df = spark.read.parquet(config["s3_bronze_path"])
+        sample_df = spark.read.parquet(config["adls_bronze_path"])
         bronze_schema = sample_df.schema
         logger.info("Đã trích xuất schema thành công từ Bronze.")
     except Exception as e:
@@ -67,7 +66,7 @@ def main():
     df_raw = spark.readStream \
         .format("parquet") \
         .schema(bronze_schema) \
-        .load(config["s3_bronze_path"])
+        .load(config["adls_bronze_path"])
         
     # 2. Xử lý và làm sạch dữ liệu
     df_transformed = clean_and_transform_data(df_raw)
@@ -88,19 +87,19 @@ def main():
     logger.info("Bắt đầu ghi dữ liệu Silver...")
     query_good = df_good.writeStream \
         .format("delta") \
-        .option("checkpointLocation", config["s3_checkpoint_path"]) \
+        .option("checkpointLocation", config["adls_checkpoint_path"]) \
         .partitionBy("symbol") \
         .outputMode("append") \
-        .start(config["s3_silver_path"])
+        .start(config["adls_silver_path"])
         
     # 5. Ghi stream dữ liệu lỗi vào DLQ
-    dlq_checkpoint = config["s3_checkpoint_path"].replace("/silver/", "/dlq_silver/")
+    dlq_checkpoint = config["adls_checkpoint_path"].replace("/silver/", "/dlq_silver/")
     logger.info("Bắt đầu ghi dữ liệu lỗi vào DLQ...")
     query_bad = df_bad.writeStream \
         .format("parquet") \
         .option("checkpointLocation", dlq_checkpoint) \
         .outputMode("append") \
-        .start(config["s3_dlq_path"])
+        .start(config["adls_dlq_path"])
         
     logger.info("Silver Streaming Job đang chạy. Nhấn Ctrl+C để dừng.")
     try:

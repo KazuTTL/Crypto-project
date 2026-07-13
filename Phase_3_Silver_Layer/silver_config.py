@@ -23,21 +23,22 @@ def get_silver_config():
     """
     Trả về cấu hình cho job PySpark Silver Layer
     """
-    aws_access_key = os.getenv("AWS_ACCESS_KEY_ID")
-    aws_secret_key = os.getenv("AWS_SECRET_ACCESS_KEY")
-    bucket_name = os.getenv("S3_BUCKET_NAME", "crypto-project-bucket")
+    storage_account_name = os.getenv("AZURE_STORAGE_ACCOUNT_NAME", "cryptodata2026")
+    storage_account_key = os.getenv("AZURE_STORAGE_ACCOUNT_KEY")
+    bronze_container = os.getenv("AZURE_BRONZE_CONTAINER", "bronze")
+    silver_container = os.getenv("AZURE_SILVER_CONTAINER", "silver")
     
-    # Path trên S3
-    s3_bronze_path = f"s3a://{bucket_name}/bronze/"
-    s3_silver_path = f"s3a://{bucket_name}/silver/"
-    s3_dlq_path = f"s3a://{bucket_name}/dlq/silver/"
-    s3_checkpoint_path = f"s3a://{bucket_name}/checkpoints/silver/"
+    # Path trên ADLS Gen2
+    adls_bronze_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/trades/"
+    adls_silver_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/trades_delta/"
+    adls_dlq_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/dlq/silver/"
+    adls_checkpoint_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/checkpoints/silver/"
     
     return {
-        "aws_access_key": aws_access_key,
-        "aws_secret_key": aws_secret_key,
-        "s3_bronze_path": s3_bronze_path,
-        "s3_silver_path": s3_silver_path,
-        "s3_dlq_path": s3_dlq_path,
-        "s3_checkpoint_path": s3_checkpoint_path
+        "storage_account_name": storage_account_name,
+        "storage_account_key": storage_account_key,
+        "adls_bronze_path": adls_bronze_path,
+        "adls_silver_path": adls_silver_path,
+        "adls_dlq_path": adls_dlq_path,
+        "adls_checkpoint_path": adls_checkpoint_path
     }

@@ -1,9 +1,9 @@
 import os
 from pyspark.sql import SparkSession
 
-def get_spark_session(app_name, aws_access_key, aws_secret_key):
+def get_spark_session(app_name, storage_account_name, storage_account_key):
     """
-    Khởi tạo SparkSession và cấu hình các connector cho AWS S3 và Delta Lake
+    Khởi tạo SparkSession và cấu hình các connector cho Azure ADLS Gen2 và Delta Lake
     """
     # Thiết lập thư mục Hadoop giả lập cho Windows
     hadoop_home = "hadoop"
@@ -16,7 +16,7 @@ def get_spark_session(app_name, aws_access_key, aws_secret_key):
 
     packages = [
         "io.delta:delta-spark_2.12:3.1.0",
-        "org.apache.hadoop:hadoop-aws:3.3.4"
+        "org.apache.hadoop:hadoop-azure:3.3.4"
     ]
     
     spark = SparkSession.builder \
@@ -27,14 +27,9 @@ def get_spark_session(app_name, aws_access_key, aws_secret_key):
         .config("spark.streaming.stopActiveGracefullyOnShutdown", "true") \
         .getOrCreate()
         
-    # Cấu hình quyền truy cập AWS S3
+    # Cấu hình quyền truy cập Azure ADLS Gen2
     hadoop_conf = spark._jsc.hadoopConfiguration()
-    hadoop_conf.set("fs.s3a.access.key", aws_access_key)
-    hadoop_conf.set("fs.s3a.secret.key", aws_secret_key)
-    hadoop_conf.set("fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
-    hadoop_conf.set("fs.s3a.endpoint", "s3.ap-southeast-1.amazonaws.com")
-    
-    # Bỏ qua SSL verify nếu cần thiết
-    hadoop_conf.set("fs.s3a.connection.ssl.enabled", "true")
+    hadoop_conf.set(f"fs.azure.account.key.{storage_account_name}.dfs.core.windows.net", storage_account_key)
+    hadoop_conf.set("fs.abfs.impl", "org.apache.hadoop.fs.azurebfs.AzureBlobFileSystem")
     
     return spark

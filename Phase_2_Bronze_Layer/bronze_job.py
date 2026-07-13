@@ -18,24 +18,23 @@ def main():
     # 1. Tải cấu hình
     config = get_bronze_config()
     
-    # Kiểm tra quyền AWS
-    if not config["aws_access_key"] or config["aws_access_key"] == "your_access_key_id" or \
-       not config["aws_secret_key"] or config["aws_secret_key"] == "your_secret_access_key":
-        logger.error("Lỗi: Vui lòng điền đầy đủ thông tin AWS credentials vào file .env trước khi chạy!")
+    # Kiểm tra quyền Azure
+    if not config["storage_account_name"] or not config["storage_account_key"]:
+        logger.error("Lỗi: Vui lòng điền đầy đủ thông tin Azure Storage credentials vào file .env trước khi chạy!")
         sys.exit(1)
         
     logger.info("----- KHỞI ĐỘNG BRONZE STREAMING JOB -----")
     logger.info(f"Kafka servers: {config['kafka_bootstrap_servers']}")
     logger.info(f"Kafka topic: {config['kafka_topic']}")
-    logger.info(f"S3 Destination: {config['s3_bronze_path']}")
-    logger.info(f"S3 Checkpoint: {config['s3_checkpoint_path']}")
+    logger.info(f"ADLS Gen2 Destination: {config['adls_bronze_path']}")
+    logger.info(f"ADLS Gen2 Checkpoint: {config['adls_checkpoint_path']}")
     logger.info(f"Avro Schema path: {config['schema_path']}")
     
     # 2. Khởi tạo Spark Session
     spark = get_spark_session(
         app_name="Binance-Bronze-Job",
-        aws_access_key=config["aws_access_key"],
-        aws_secret_key=config["aws_secret_key"]
+        storage_account_name=config["storage_account_name"],
+        storage_account_key=config["storage_account_key"]
     )
     
     # 3. Load Avro Schema string
@@ -66,11 +65,11 @@ def main():
         .withColumn("hour", hour(from_unixtime(col("trade_time") / 1000)))
         
     # 7. Ghi stream vào S3 dưới dạng Parquet file, phân vùng theo ngày/giờ
-    logger.info("Bắt đầu ghi stream lên AWS S3...")
+    logger.info("Bắt đầu ghi stream lên Azure ADLS Gen2...")
     query = df_with_metadata.writeStream \
         .format("parquet") \
-        .option("path", config["s3_bronze_path"]) \
-        .option("checkpointLocation", config["s3_checkpoint_path"]) \
+        .option("path", config["adls_bronze_path"]) \
+        .option("checkpointLocation", config["adls_checkpoint_path"]) \
         .partitionBy("date", "hour") \
         .outputMode("append") \
         .start()

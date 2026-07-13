@@ -1,6 +1,11 @@
 import sys
 import os
 import pytest
+
+# Thiết lập đường dẫn python cho PySpark worker trên Windows
+os.environ["PYSPARK_PYTHON"] = sys.executable
+os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
+
 from pyspark.sql import SparkSession
 from pyspark.sql.types import StructType, StructField, StringType, LongType, DoubleType
 
