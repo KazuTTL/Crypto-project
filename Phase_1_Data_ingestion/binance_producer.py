@@ -64,7 +64,7 @@ class BinanceKafkaProducer:
             self.message_counter += 1
             if self.message_counter % 100 == 0:
                 logger.info(f"Đã gửi thành công {self.message_counter} tin nhắn vào Kafka topic '{msg.topic()}'")
-
+    #Hàm mã hóa
     def _serialize_avro(self, record):
         """
         Mã hóa một Python dict sang định dạng nhị phân Avro không kèm schema header.

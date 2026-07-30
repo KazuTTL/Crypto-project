@@ -78,7 +78,7 @@ def main():
     df_good = df_validated.filter(col("is_valid") == True).drop("is_valid")
     df_good = df_good \
         .withWatermark("trade_timestamp", "10 minutes") \
-        .dropDuplicates(["trade_id"])
+        .dropDuplicates(["trade_id", "trade_timestamp"])
         
     # Tách dữ liệu không hợp lệ
     df_bad = df_validated.filter(col("is_valid") == False).drop("is_valid")

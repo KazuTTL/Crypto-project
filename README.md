@@ -19,7 +19,7 @@
 
 Hệ thống được thiết kế với các công nghệ xử lý dữ liệu hiện đại kết hợp với quy trình DevOps chuẩn chỉnh:
 
-* **Ngôn ngữ**: Python 3.9+ (thay thế cho Scala ở dự án gốc để dễ bảo trì).
+* **Ngôn ngữ**: Python 3.9+.
 * **Tầng Thu thập (Ingestion)**: Python WebSocket Client kết nối API WebSocket của Binance, mã hóa dữ liệu thành định dạng **Avro** trước khi gửi vào Kafka để tối ưu băng thông và quản lý schema.
 * **Tầng Hàng đợi (Message Broker)**: Apache Kafka chạy trên Kubernetes (quản lý bởi Strimzi Kafka Operator, tích hợp schema registry hoặc Avro Schema).
 * **Tầng Xử lý (Processing)**: PySpark (chạy dưới dạng SparkApplication điều phối bởi Spark-on-k8s-operator trên Kubernetes).
@@ -52,7 +52,7 @@ Dòng dữ liệu di chuyển qua các dịch vụ Cloud như sau:
 * **Tầng Gold (Aggregated Layer - Azure Synapse / Azure SQL)**:
   * Job PySpark Structured Streaming đọc luồng dữ liệu liên tục từ thư mục Silver trên S3.
   * Thực hiện gom nhóm dữ liệu theo thời gian (ví dụ: cửa sổ trượt 1 phút, 5 phút kết hợp Watermark) để tính toán dữ liệu nến (OHLCV) và các chỉ số trung bình động (MA).
-  * Sử dụng **Spark Azure Synapse Connector** (hoặc Spark SQL Server Connector) để ghi trực tiếp dữ liệu đã tổng hợp vào các bảng trong **Azure Synapse Analytics / Azure SQL Database**.
+  * Sử dụng **Spark Azure Synapse Connector** (hoặc Spark SQL Server Connector) để ghi trực tiếp dữ liệu đã tổng hợp vào các bảng trong **Azure Synapse Analytics**.
 
 ---
 

@@ -12,20 +12,20 @@ Dự án được chia thành **9 Phase** tương ứng với các folder chính
 └────────────────────────────┬────────────────────────────────────┘
                              ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│           PHASE 2: BRONZE LAYER (Data Lake - Raw)              │
-│           (Spark Job đọc Kafka → ghi S3 Avro)                  │
-│                  Output: S3 Raw Avro Files                      │
+│           PHASE 2: BRONZE LAYER (Data Lake - Raw)               │
+│      (Spark Streaming Job đọc Kafka → ghi ADLS Gen2 Parquet)    │
+│               Output: ADLS Gen2 Raw Parquet Files               │
 └────────────────────────────┬────────────────────────────────────┘
                              ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│           PHASE 3: SILVER LAYER (Data Lake - Clean)            │
-│        (Spark Job đọc Bronze Avro → ghi S3 Delta Lake)         │
-│              Output: S3 Delta Lake Tables                       │
+│           PHASE 3: SILVER LAYER (Data Lake - Clean)             │
+│ (Spark Streaming Job đọc Bronze → làm sạch → ghi Delta Lake)    │
+│             Output: ADLS Gen2 Silver Delta Tables               │
 └────────────────────────────┬────────────────────────────────────┘
                              ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│         PHASE 4: GOLD LAYER (Data Warehouse - Aggregated)      │
-│     (Spark Job đọc Silver → tính OHLCV → ghi Azure Synapse/SQL)│
+│         PHASE 4: GOLD LAYER (Data Warehouse - Aggregated)       │
+│(Spark Streaming Job đọc Silver → tính OHLCV → ghi Synapse/SQL)  │
 │       Output: Azure Synapse/SQL ohlcv_1m, ohlcv_5m Tables       │
 └────────────────────────────┬────────────────────────────────────┘
                              ↓
@@ -36,11 +36,11 @@ Dự án được chia thành **9 Phase** tương ứng với các folder chính
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
-│              PHASE 6-9: INFRASTRUCTURE & DEVOPS                │
-│  6. Terraform (AWS S3 + Azure Synapse / SQL)                    │
-│  7. Docker (Containerize Producer + Spark Jobs)                │
-│  8. Kubernetes (Orchestrate Kafka, Producer, Spark Jobs)       │
-│  9. CI/CD (GitHub Actions - automate build & test)            │
+│              PHASE 6-9: INFRASTRUCTURE & DEVOPS                 │
+│  6. Terraform (ADLS Gen2 + Azure Synapse / SQL)                 │
+│  7. Docker (Containerize Producer + Spark Jobs)                 │
+│  8. Kubernetes (Orchestrate Kafka, Producer, Spark Jobs)        │
+│  9. CI/CD (GitHub Actions - automate build & test)              │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -54,41 +54,33 @@ Crypto_Project/
 ├── Implement/                               # 📚 Tài liệu hướng dẫn
 │   ├── 00_danh_gia_va_ke_hoach.md
 │   ├── 01_huong_dan_code_va_kien_thuc.md
-│   └── 02_cau_truc_project_theo_phase.md    (file này)
+│   ├── 02_cau_truc_project_theo_phase.md    (file này)
+│   └── 03_kien_truc_azure_native.md         # Kiến trúc Azure Native mới
 │
 ├── schemas/
 │   └── trade_schema.avsc                    # Avro schema định nghĩa dữ liệu
 │
-├── ─── PHASE 1: DATA INGESTION ───
-├── producer/                                # Producer - WebSocket → Kafka
-│   ├── binance_producer.py                  # Main code
+├── Phase_1_Data_ingestion/                  # Ingestion - WebSocket → Kafka
+│   ├── binance_producer.py                  # Main code producer
 │   ├── kafka_config.py                      # Kafka connection config
 │   ├── requirements.txt                     # pip dependencies
 │   ├── Dockerfile                           # Container image
 │   └── .env.example                         # Environment variables template
 │
-├── ─── PHASE 2: BRONZE LAYER ───
-├── spark_jobs/
-│   ├── bronze/
-│   │   ├── bronze_job.py                    # Kafka → S3 raw Avro
-│   │   ├── bronze_config.py
-│   │   └── spark_utils.py                   # Helper functions
-│   │
-│   ├── ─── PHASE 3: SILVER LAYER ───
-│   ├── silver/
-│   │   ├── silver_job.py                    # S3 Bronze Avro → S3 Delta (clean)
-│   │   ├── data_quality.py                  # Data quality checks
-│   │   └── transformations.py               # Data transformations
-│   │
-│   ├── ─── PHASE 4: GOLD LAYER ───
-│   ├── gold/
-│   │   ├── gold_job.py                      # S3 Silver → Azure Synapse / SQL (OHLCV)
-│   │   ├── aggregations.py                  # OHLCV calculations
-│   │   └── moving_average.py                # MA7, MA20 calculations
-│   │
-│   ├── requirements.txt                     # PySpark dependencies
-│   ├── Dockerfile                           # Spark base image
-│   └── entrypoint.sh                        # Spark job launcher
+├── Phase_2_Bronze_Layer/                    # Bronze Layer (Raw)
+│   ├── bronze_job.py                        # Kafka → ADLS Gen2 raw Parquet
+│   ├── bronze_config.py                     # Config cho Bronze
+│   └── spark_utils.py                       # Helper functions & Spark session setup
+│
+├── Phase_3_Silver_Layer/                    # Silver Layer (Cleaned)
+│   ├── silver_job.py                        # ADLS Gen2 Bronze → ADLS Gen2 Delta (clean)
+│   └── transformations.py                   # Các hàm biến đổi dữ liệu (Pure Functions)
+│
+├── Phase_4_Gold_Layer/                      # Gold Layer (Aggregated)
+│   ├── gold_job.py                          # ADLS Gen2 Silver → Azure Synapse (OHLCV)
+│   ├── aggregations.py                      # Logic tính toán OHLCV & MA
+│   └── requirements.txt
+```
 │
 ├── ─── PHASE 5: VISUALIZATION ───
 ├── dashboards/
@@ -215,19 +207,19 @@ Kafka Topic: crypto-trades
 ## 📊 Phase 2: BRONZE LAYER - Raw Data Ingestion
 
 ### Mục tiêu
-Kafka → Spark Structured Streaming → S3 Raw Avro (no transformation)
+Kafka → Spark Structured Streaming → ADLS Gen2 Raw Parquet (no transformation)
 
-### Folder: `spark_jobs/bronze/`
+### Folder: `Phase_2_Bronze_Layer/`
 - **Input**: Kafka topic `crypto-trades` (Avro messages)
-- **Output**: S3 `s3://crypto-lake/bronze/` (Avro files, partitioned by date/hour)
-- **Technology**: PySpark Structured Streaming, Kafka connector, S3 connector
+- **Output**: ADLS Gen2 `abfs://crypto-lake@<account>.dfs.core.windows.net/bronze/` (Parquet files, partitioned by date/hour)
+- **Technology**: PySpark Structured Streaming, Kafka connector, Azure Storage connector
 
 ### File chính
 | File | Mục đích |
 |------|----------|
-| `bronze_job.py` | Main Bronze job - readStream from Kafka → writeStream to S3 |
-| `bronze_config.py` | Configuration: Kafka broker, S3 paths, checkpoints |
-| `spark_utils.py` | Helper functions (schema loading, path creation) |
+| `bronze_job.py` | Main Bronze job - readStream from Kafka → writeStream to ADLS Gen2 |
+| `bronze_config.py` | Configuration: Kafka broker, ADLS paths, checkpoints |
+| `spark_utils.py` | Helper functions (schema loading, Spark Session setup) |
 
 ### Data Flow
 ```
@@ -243,64 +235,54 @@ Add metadata columns
         ↓
  writeStream (append mode)
         ↓
-S3 location:
-s3://crypto-lake/bronze/
-├── symbol=BTCUSDT/
-│   ├── date=2024-01-15/
-│   │   ├── hour=10/part-*.avro
-│   │   └── hour=11/part-*.avro
-└── symbol=ETHUSDT/
-    ├── date=2024-01-15/
-    │   └── hour=10/part-*.avro
+ADLS Gen2 location:
+abfs://crypto-lake@<account>.dfs.core.windows.net/bronze/
+├── date=2024-01-15/
+│   ├── hour=10/part-*.parquet
+│   └── hour=11/part-*.parquet
 ```
 
 ### Checklist
-- [ ] Viết `spark_jobs/bronze/bronze_job.py`
-- [ ] Viết `spark_jobs/bronze/bronze_config.py`
-- [ ] Viết `spark_jobs/spark_utils.py` (shared utilities)
+- [x] Viết `Phase_2_Bronze_Layer/bronze_job.py`
+- [x] Viết `Phase_2_Bronze_Layer/bronze_config.py`
+- [x] Viết `Phase_2_Bronze_Layer/spark_utils.py` (shared utilities)
 - [ ] Test: Run bronze job with local Kafka/MinIO
-- [ ] Verify: Check S3 folder structure
+- [ ] Verify: Check ADLS Gen2 folder structure
 
 ---
 
 ## 📊 Phase 3: SILVER LAYER - Data Cleaning
 
 ### Mục tiêu
-S3 Bronze (raw Avro) → Spark Batch Job → S3 Silver (Delta Lake format, cleaned)
+ADLS Gen2 Bronze (raw Parquet) → Spark Streaming Job → ADLS Gen2 Silver (Delta Lake, cleaned)
 
-### Folder: `spark_jobs/silver/`
-- **Input**: S3 Bronze Avro files
-- **Output**: S3 `s3://crypto-lake/silver/` (Delta Lake, partitioned by symbol)
-- **Technology**: PySpark (batch), Delta Lake, data quality checks
+### Folder: `Phase_3_Silver_Layer/`
+- **Input**: ADLS Gen2 Bronze Parquet files (read stream)
+- **Output**: ADLS Gen2 `abfs://crypto-lake@<account>.dfs.core.windows.net/silver/` (Delta Lake format, partitioned by symbol)
+- **Technology**: PySpark Structured Streaming, Delta Lake, data quality checks
 
 ### File chính
 | File | Mục đích |
 |------|----------|
-| `silver_job.py` | Main Silver job - read Bronze → transform → write Silver |
-| `data_quality.py` | Data validation: nulls, negative prices, duplicates |
-| `transformations.py` | Data transforms: type casting, timestamp conversion |
+| `silver_job.py` | Main Silver streaming job - read Bronze stream → transform → write Silver stream |
+| `transformations.py` | Data transforms & quality validation: pure functions |
 
 ### Data Transformations
 ```
-S3 Bronze (Avro)
-  {symbol, price: "123.45", quantity: "1.5", trade_time: 1234567890}
+ADLS Gen2 Bronze (Parquet)
+  {symbol, price: 123.45, quantity: 1.5, trade_time: 1234567890}
         ↓
-1. Deserialize Avro
+1. Read Stream
         ↓
-2. Type casting:
-   - price: string → double
-   - quantity: string → double
-   - trade_time: long (epoch ms) → timestamp
-        ↓
-3. Data quality checks:
+2. Data quality checks (Pure Functions):
    - Filter: price > 0
    - Filter: quantity > 0
    - Drop nulls
         ↓
-4. Deduplication:
-   - dropDuplicates by trade_id
+3. Deduplication:
+   - dropDuplicates by trade_id with Watermark
         ↓
-S3 Silver (Delta Lake)
+ADLS Gen2 Silver (Delta Lake)
 ├── symbol=BTCUSDT/
 │   ├── _delta_log/
 │   ├── part-001.parquet
@@ -308,21 +290,20 @@ S3 Silver (Delta Lake)
 ```
 
 ### Checklist
-- [ ] Viết `spark_jobs/silver/silver_job.py`
-- [ ] Viết `spark_jobs/silver/data_quality.py`
-- [ ] Viết `spark_jobs/silver/transformations.py`
-- [ ] Test: Run silver job on Bronze data from Phase 2
-- [ ] Verify: Check Delta Lake _delta_log/ structure
+- [ ] Viết `Phase_3_Silver_Layer/silver_job.py` (Streaming)
+- [ ] Viết `Phase_3_Silver_Layer/transformations.py` (Pure functions)
+- [ ] Test: Run silver streaming job on Bronze data
+- [ ] Verify: Check Delta Lake _delta_log/ structure in ADLS Gen2
 
 ---
 
 ## 📊 Phase 4: GOLD LAYER - Business Aggregation
 
 ### Mục tiêu
-S3 Silver (Delta) → Spark Structured Streaming → Azure Synapse / Azure SQL (OHLCV + Moving Avg)
+ADLS Gen2 Silver (Delta) → Spark Structured Streaming → Azure Synapse / Azure SQL (OHLCV + Moving Avg)
 
-### Folder: `spark_jobs/gold/`
-- **Input**: S3 Silver Delta Lake files
+### Folder: `Phase_4_Gold_Layer/`
+- **Input**: ADLS Gen2 Silver Delta Lake tables (read stream)
 - **Output**: Azure Synapse / Azure SQL tables (ohlcv_1m, ohlcv_5m)
 - **Technology**: PySpark Structured Streaming, Window functions, Watermark
 
@@ -330,12 +311,11 @@ S3 Silver (Delta) → Spark Structured Streaming → Azure Synapse / Azure SQL (
 | File | Mục đích |
 |------|----------|
 | `gold_job.py` | Main Gold job - read Silver stream → aggregate → write Azure Synapse / SQL |
-| `aggregations.py` | OHLCV calculation: Open, High, Low, Close, Volume |
-| `moving_average.py` | MA7, MA20 calculation using window functions |
+| `aggregations.py` | OHLCV & Moving Average (MA) calculation |
 
 ### Data Aggregation
 ```
-S3 Silver (Delta Lake)
+ADLS Gen2 Silver (Delta Lake)
 Individual trades:
 {symbol, price, quantity, trade_time, ...}
         ↓
@@ -353,9 +333,9 @@ Individual trades:
         ↓
 4. Moving Average (7-min, 20-min)
         ↓
-5. writeStream to Azure Synapse / SQL
+5. writeStream to Azure Synapse / SQL (Update mode)
         ↓
-Azure SQL tables:
+Azure SQL / Synapse tables:
 - crypto_gold.ohlcv_1m
   {timestamp, symbol, open, high, low, close, volume, ma7, ma20}
 - crypto_gold.ohlcv_5m
@@ -363,11 +343,9 @@ Azure SQL tables:
 ```
 
 ### Checklist
-- [ ] Viết `spark_jobs/gold/gold_job.py`
-- [ ] Viết `spark_jobs/gold/aggregations.py`
-- [ ] Viết `spark_jobs/gold/moving_average.py`
+- [ ] Viết `Phase_4_Gold_Layer/gold_job.py`
+- [ ] Viết `Phase_4_Gold_Layer/aggregations.py`
 - [ ] Setup Azure Synapse / SQL Database
-- [ ] Create service principal with database access
 - [ ] Test: Run gold job, check database tables
 - [ ] Verify: Sample queries on SQL Server/Synapse
 
@@ -430,57 +408,44 @@ Azure Synapse/SQL → Power BI → Interactive Dashboard
 ## 📊 Phase 6: INFRASTRUCTURE - Terraform
 
 ### Mục tiêu
-Tự động hóa tạo AWS S3 + Azure SQL bằng Terraform (IaC)
+Tự động hóa tạo Azure ADLS Gen2 + Azure SQL bằng Terraform (IaC)
 
 ### Folder: `infrastructure/terraform/`
 - **Input**: Terraform configuration files
-- **Output**: Deployed AWS S3 + Azure SQL resources
-- **Technology**: Terraform, AWS provider, AzureRM provider
+- **Output**: Deployed Azure storage + Azure SQL resources
+- **Technology**: Terraform, AzureRM provider
 
 ### Files
 | File | Mục đích |
 |------|----------|
 | `main.tf` | Provider config, module calls |
-| `variables.tf` | Input variables (AWS account, Azure tenant/subscription, regions) |
-| `outputs.tf` | Output values (S3 bucket URL, Azure SQL server name) |
+| `variables.tf` | Input variables (Azure tenant/subscription, regions) |
+| `outputs.tf` | Output values (ADLS Gen2 URL, Azure SQL server name) |
 | `terraform.tfvars.example` | Example variable values |
-| `aws/s3.tf` | S3 bucket, versioning, lifecycle policy |
-| `aws/iam.tf` | IAM role, policy for Spark access |
+| `azure/storage.tf` | Storage account & ADLS Gen2 container setup |
 | `azure/mssql.tf` | SQL database, tables, schemas |
-| `azure/service_principal.tf` | Service principal for Spark |
 
 ### Resources to Create
 
-#### AWS
-- S3 bucket: `crypto-lake`
-  - versioning enabled
-  - lifecycle policy: delete old versions after 90 days
-- Folders: bronze/, silver/, _checkpoints/
-- IAM Role: `spark-s3-access-role`
-- IAM Policy: GetObject, PutObject, ListBucket
-
 #### Azure
+- Azure Storage Account: `cryptodata2026` (enable hierarchical namespace)
+- ADLS Gen2 Container: `crypto-lake`
 - SQL Database: `crypto_gold`
 - SQL Tables:
   - `ohlcv_1m` with schema (timestamp, symbol, open, high, low, close, volume, ma7, ma20)
   - `ohlcv_5m` with schema
-- Service Principal: `spark-db-writer`
-- RBAC Assignment: Contributor / SQL Writer role
 
 ### Checklist
-- [ ] Setup AWS account + credentials
 - [ ] Setup Azure account + credentials
 - [ ] Viết `infrastructure/terraform/main.tf`
 - [ ] Viết `infrastructure/terraform/variables.tf`
 - [ ] Viết `infrastructure/terraform/outputs.tf`
-- [ ] Viết `infrastructure/terraform/aws/s3.tf`
-- [ ] Viết `infrastructure/terraform/aws/iam.tf`
+- [ ] Viết `infrastructure/terraform/azure/storage.tf`
 - [ ] Viết `infrastructure/terraform/azure/mssql.tf`
-- [ ] Viết `infrastructure/terraform/azure/service_principal.tf`
 - [ ] Run `terraform init`
 - [ ] Run `terraform plan` (review changes)
 - [ ] Run `terraform apply` (deploy to cloud)
-- [ ] Verify: Check AWS S3 console + Azure Portal (SQL Database)
+- [ ] Verify: Check Azure Portal for Storage Account & SQL Database
 
 ---
 
@@ -517,7 +482,7 @@ CMD ["python", "binance_producer.py"]
 FROM apache/spark:3.5.0-python3
 # Copy JARs for connectors:
 # - spark-avro
-# - hadoop-aws (S3 connector)
+# - hadoop-azure (ADLS Gen2 connector)
 # - spark-mssql-connector (or SQL Server JDBC)
 ```
 
@@ -530,8 +495,8 @@ services:
     image: bitnami/kafka:latest
   schema-registry:
     image: confluentinc/cp-schema-registry:latest
-  minio:
-    image: minio/minio:latest  # Local S3
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite  # Local Azure Storage
 ```
 
 ### Checklist
