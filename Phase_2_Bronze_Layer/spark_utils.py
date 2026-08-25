@@ -19,11 +19,11 @@ def get_spark_session(app_name, storage_account_name, storage_account_key):
     os.environ["PATH"] = os.path.join(hadoop_home_abs, "bin") + os.pathsep + os.environ.get("PATH", "")
 
     packages = [
-        "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0",
-        "org.apache.hadoop:hadoop-azure:3.3.4",
-        "org.apache.spark:spark-avro_2.12:3.5.0"
+        "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0",    # Đọc stream từ Kafka
+        "org.apache.hadoop:hadoop-azure:3.3.4",                # Kết nối Azure ADLS Gen2
+        "org.apache.spark:spark-avro_2.12:3.5.0"               # Giải mã dữ liệu Avro
     ]
-    
+    # Spark Session
     spark = SparkSession.builder \
         .appName(app_name) \
         .config("spark.jars.packages", ",".join(packages)) \

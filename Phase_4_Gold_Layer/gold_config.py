@@ -1,5 +1,8 @@
 import os
+import logging
 from dotenv import load_dotenv
+
+logger = logging.getLogger("gold_config")
 
 # Tìm kiếm và load file .env từ các đường dẫn khả thi
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -14,9 +17,11 @@ possible_env_paths = [
 
 for path in possible_env_paths:
     if os.path.exists(path):
+        logger.info(f"Đang tải cấu hình .env từ: {path}")
         load_dotenv(path)
         break
 else:
+    logger.info("Không tìm thấy file .env, tải từ môi trường mặc định.")
     load_dotenv()
 
 def get_gold_config():

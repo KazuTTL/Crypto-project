@@ -1,4 +1,7 @@
+import logging
 from pyspark.sql.functions import col, window, min, max, sum, count, struct
+
+logger = logging.getLogger("gold_aggregations")
 
 def compute_ohlcv(df, window_duration="1 minute"):
     """
@@ -11,6 +14,7 @@ def compute_ohlcv(df, window_duration="1 minute"):
     Returns:
         DataFrame kết quả aggregated
     """
+    logger.info(f"Đang thực hiện gom nhóm nến OHLCV với chu kỳ window_duration: {window_duration}")
     
     # Gom nhóm theo thời gian và symbol
     # Thêm watermark để xử lý dữ liệu trễ (late data)

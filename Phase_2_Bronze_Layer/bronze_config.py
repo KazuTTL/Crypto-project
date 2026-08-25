@@ -24,8 +24,7 @@ def get_bronze_config():
     Trả về cấu hình cho job PySpark Streaming Bronze Layer
     """
     kafka_bootstrap_servers = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
-    kafka_topic = os.getenv("KAFKA_TOPIC", "crypto-trades")
-    
+    kafka_topic = os.getenv("KAFKA_TOPIC", "crypto-trades")    
     schema_path = os.getenv("AVRO_SCHEMA_PATH", "schemas/trade_schema.avsc")
     
     # Giữ đường dẫn tương đối

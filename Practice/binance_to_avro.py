@@ -1,3 +1,4 @@
+from Phase_1_Data_ingestion import binance_producer
 import asyncio
 import websockets
 import json
@@ -85,5 +86,11 @@ async def listen_and_save_trades():
 
 # --- KHỞI CHẠY CHƯƠNG TRÌNH ---
 if __name__ == "__main__":
-    # Sử dụng asyncio để chạy hàm bất đồng bộ (async function)
-    asyncio.run(listen_and_save_trades())
+    try:
+        # Sử dụng asyncio để chạy hàm bất đồng bộ (async function)
+        asyncio.run(listen_and_save_trades())
+    except KeyboardInterrupt:
+        print("\n Đang dọn dẹp và dừng Client...")
+    finally:
+        # Đảm bảo tất cả tin nhắn còn lại trong hàng đợi (buffer) được gửi đi trước khi tắt hẳn
+        print(" Đã tắt Client!")
