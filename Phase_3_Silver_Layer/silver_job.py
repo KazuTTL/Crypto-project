@@ -37,7 +37,7 @@ def main():
     config = get_silver_config()
     
     # Kiểm tra quyền Azure
-    if not config["storage_account_name"] or not config["storage_account_key"]:
+    if not config.get("use_local_fs", False) and (not config["storage_account_name"] or not config["storage_account_key"]):
         logger.error("Lỗi: Vui lòng điền đầy đủ thông tin Azure Storage credentials vào file .env!")
         sys.exit(1)
         
@@ -49,7 +49,8 @@ def main():
     spark = get_spark_session(
         app_name="Binance-Silver-Job",
         storage_account_name=config["storage_account_name"],
-        storage_account_key=config["storage_account_key"]
+        storage_account_key=config["storage_account_key"],
+        use_local_fs=config.get("use_local_fs", False)
     )
     
     # Đọc batch 1 lần để lấy schema từ Parquet (Yêu cầu của Spark Streaming với thư mục)

@@ -34,7 +34,8 @@ def main():
     spark = get_spark_session(
         app_name="Binance-Bronze-Job",
         storage_account_name=config["storage_account_name"],
-        storage_account_key=config["storage_account_key"]
+        storage_account_key=config["storage_account_key"],
+        use_local_fs=config.get("use_local_fs", False)
     )
     
     # 3. Load Avro Schema string

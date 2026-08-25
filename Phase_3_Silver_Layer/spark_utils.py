@@ -1,7 +1,7 @@
 import os
 from pyspark.sql import SparkSession
 
-def get_spark_session(app_name, storage_account_name, storage_account_key):
+def get_spark_session(app_name, storage_account_name, storage_account_key, use_local_fs=False):
     """
     Khởi tạo SparkSession và cấu hình các connector cho Azure ADLS Gen2 và Delta Lake
     """
@@ -27,9 +27,10 @@ def get_spark_session(app_name, storage_account_name, storage_account_key):
         .config("spark.streaming.stopActiveGracefullyOnShutdown", "true") \
         .getOrCreate()
         
-    # Cấu hình quyền truy cập Azure ADLS Gen2
-    hadoop_conf = spark._jsc.hadoopConfiguration()
-    hadoop_conf.set(f"fs.azure.account.key.{storage_account_name}.dfs.core.windows.net", storage_account_key)
-    hadoop_conf.set("fs.abfs.impl", "org.apache.hadoop.fs.azurebfs.AzureBlobFileSystem")
+    # Cấu hình quyền truy cập Azure ADLS Gen2 nếu không sử dụng local fs
+    if not use_local_fs and storage_account_name and storage_account_key:
+        hadoop_conf = spark._jsc.hadoopConfiguration()
+        hadoop_conf.set(f"fs.azure.account.key.{storage_account_name}.dfs.core.windows.net", storage_account_key)
+        hadoop_conf.set("fs.abfs.impl", "org.apache.hadoop.fs.azurebfs.AzureBlobFileSystem")
     
     return spark
