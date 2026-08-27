@@ -32,30 +32,37 @@ def run_gold_job():
     spark = get_spark_session(config=config)
     logger.info("Đã khởi tạo Spark Session với Delta Lake!")
 
-    # 3. Đọc dữ liệu từ Silver Layer dưới dạng Stream
-    logger.info("Đang cấu hình đọc luồng Delta từ Silver...")
+    # 3. Đọc dữ liệu từ Silver Layer
+    logger.info("Dang doc du lieu tu Silver Layer...")
+    if config.get("use_local_fs", False):
+        silver_df = spark.read.format("delta").load(config['adls_silver_path'])
+        silver_df = silver_df \
+            .withColumn("trade_timestamp", col("trade_timestamp").cast("timestamp")) \
+            .withColumn("price", col("price").cast("double")) \
+            .withColumn("quantity", col("quantity").cast("double"))
+
+        ohlcv_1m_df = compute_ohlcv(silver_df, "1 minute")
+        ohlcv_5m_df = compute_ohlcv(silver_df, "5 minutes")
+
+        logger.info("Ghi nến 1 minute va 5 minutes ra Gold (Delta)...")
+        ohlcv_1m_df.write.format("delta").mode("overwrite").save(config['adls_gold_1m_path'])
+        ohlcv_5m_df.write.format("delta").mode("overwrite").save(config['adls_gold_5m_path'])
+        logger.info("Gold Job Hoan Thanh (Batch Local Mode).")
+        return
+
     silver_stream_df = spark.readStream \
         .format("delta") \
         .load(config['adls_silver_path'])
         
-    # Đảm bảo có các cột cần thiết (trade_timestamp kiểu timestamp, price kiểu double)
     silver_stream_df = silver_stream_df \
         .withColumn("trade_timestamp", col("trade_timestamp").cast("timestamp")) \
         .withColumn("price", col("price").cast("double")) \
         .withColumn("quantity", col("quantity").cast("double"))
 
-    # 4. Thực hiện các Aggregations
-    
-    # Tính nến 1 phút
     ohlcv_1m_df = compute_ohlcv(silver_stream_df, "1 minute")
-    
-    # Tính nến 5 phút
     ohlcv_5m_df = compute_ohlcv(silver_stream_df, "5 minutes")
 
-    # 5. Cấu hình ghi dữ liệu ra Gold Layer (ghi dưới dạng Delta)
-    logger.info("Đang cấu hình ghi luồng Delta ra Gold...")
-    
-    # Ghi nến 1 phút
+    logger.info("Dang cau hinh ghi luong Delta ra Gold...")
     query_1m = ohlcv_1m_df.writeStream \
         .format("delta") \
         .outputMode("append") \
@@ -63,7 +70,6 @@ def run_gold_job():
         .trigger(availableNow=True) \
         .start(config['adls_gold_1m_path'])
         
-    # Ghi nến 5 phút
     query_5m = ohlcv_5m_df.writeStream \
         .format("delta") \
         .outputMode("append") \
@@ -71,16 +77,15 @@ def run_gold_job():
         .trigger(availableNow=True) \
         .start(config['adls_gold_5m_path'])
 
-    logger.info("Gold Job đang chạy. Nhấn Ctrl+C để dừng.")
-    
+    logger.info("Gold Job dang chay...")
     try:
-        # Giữ job chạy
-        spark.streams.awaitAnyTermination()
+        query_1m.awaitTermination()
+        query_5m.awaitTermination()
     except KeyboardInterrupt:
-        logger.info("Đang dừng các streams...")
+        logger.info("Dang dung cac streams...")
         query_1m.stop()
         query_5m.stop()
-        logger.info("Đã dừng Gold Job thành công.")
+        logger.info("Da dung Gold Job thanh cong.")
 
 if __name__ == "__main__":
     run_gold_job()

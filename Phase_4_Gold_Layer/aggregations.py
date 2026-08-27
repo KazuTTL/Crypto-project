@@ -18,12 +18,13 @@ def compute_ohlcv(df, window_duration="1 minute"):
     
     # Gom nhóm theo thời gian và symbol
     # Thêm watermark để xử lý dữ liệu trễ (late data)
-    windowed_df = df \
-        .withWatermark("trade_timestamp", "10 minutes") \
-        .groupBy(
-            window(col("trade_timestamp"), window_duration),
-            col("symbol")
-        )
+    if df.isStreaming:
+        df = df.withWatermark("trade_timestamp", "10 minutes")
+        
+    windowed_df = df.groupBy(
+        window(col("trade_timestamp"), window_duration),
+        col("symbol")
+    )
         
     # Tính toán các chỉ số OHLCV
     ohlcv_df = windowed_df.agg(

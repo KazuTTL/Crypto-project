@@ -20,10 +20,10 @@ def main():
     
     # Kiểm tra quyền Azure
     if not config["storage_account_name"] or not config["storage_account_key"]:
-        logger.error("Lỗi: Vui lòng điền đầy đủ thông tin Azure Storage credentials vào file .env trước khi chạy!")
+        logger.error("Loi: Vui long dien day du thong tin Azure Storage credentials vao file .env truoc khi chay!")
         sys.exit(1)
         
-    logger.info("----- KHỞI ĐỘNG BRONZE STREAMING JOB -----")
+    logger.info("----- KHOI DONG BRONZE STREAMING JOB -----")
     logger.info(f"Kafka servers: {config['kafka_bootstrap_servers']}")
     logger.info(f"Kafka topic: {config['kafka_topic']}")
     logger.info(f"ADLS Gen2 Destination: {config['adls_bronze_path']}")
@@ -41,18 +41,18 @@ def main():
     # 3. Load Avro Schema string
     try:
         schema_str = load_avro_schema_str(config["schema_path"])
-        logger.info("Nạp Avro Schema thành công.")
+        logger.info("Nap Avro Schema thanh cong.")
     except Exception as e:
-        logger.error(f"Lỗi khi tải Avro Schema: {e}")
+        logger.error(f"Loi khi doc Avro Schema: {e}")
         sys.exit(1)
         
     # 4. Đọc Stream từ Kafka
-    logger.info("Đang thiết lập kết nối đọc stream từ Kafka...")
+    logger.info("Dang thiet lap ket noi doc stream tu Kafka...")
     df_raw = spark.readStream \
         .format("kafka") \
         .option("kafka.bootstrap.servers", config["kafka_bootstrap_servers"]) \
         .option("subscribe", config["kafka_topic"]) \
-        .option("startingOffsets", "latest") \
+        .option("startingOffsets", "earliest") \
         .load()
         
     # 5. Giải mã payload Avro
@@ -62,26 +62,27 @@ def main():
     # Chuyển đổi trade_time (millisecond epoch) sang timestamp của Spark để lấy date và hour
     df_with_metadata = df_decoded \
         .withColumn("processing_time", current_timestamp()) \
-        .withColumn("date", to_date(from_unixtime(col("trade_time") / 1000))) \
-        .withColumn("hour", hour(from_unixtime(col("trade_time") / 1000)))
+        .withColumn("date", to_date(from_unixtime((col("trade_time") / 1000).cast("long")))) \
+        .withColumn("hour", hour(from_unixtime((col("trade_time") / 1000).cast("long"))))
         
     # 7. Ghi stream vào S3 dưới dạng Parquet file, phân vùng theo ngày/giờ
-    logger.info("Bắt đầu ghi stream lên Azure ADLS Gen2...")
+    logger.info("Bat dau ghi stream...")
     query = df_with_metadata.writeStream \
         .format("parquet") \
         .option("path", config["adls_bronze_path"]) \
         .option("checkpointLocation", config["adls_checkpoint_path"]) \
         .partitionBy("date", "hour") \
         .outputMode("append") \
+        .trigger(availableNow=True) \
         .start()
         
-    logger.info("Bronze Streaming Job đang chạy. Nhấn Ctrl+C để dừng.")
+    logger.info("Bronze Job dang chay...")
     try:
         query.awaitTermination()
     except KeyboardInterrupt:
-        logger.info("Đang dừng Bronze Streaming Job...")
+        logger.info("Dang dung Bronze Streaming Job...")
         query.stop()
-        logger.info("Bronze Streaming Job đã dừng.")
+        logger.info("Bronze Streaming Job da dung.")
 
 if __name__ == "__main__":
     main()

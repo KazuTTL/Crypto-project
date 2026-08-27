@@ -28,11 +28,20 @@ def get_silver_config():
     bronze_container = os.getenv("AZURE_BRONZE_CONTAINER", "bronze")
     silver_container = os.getenv("AZURE_SILVER_CONTAINER", "silver")
     
-    # Path trên ADLS Gen2
-    adls_bronze_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/trades/"
-    adls_silver_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/trades_delta/"
-    adls_dlq_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/dlq/silver/"
-    adls_checkpoint_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/checkpoints/silver/"
+    use_local_fs = os.getenv("USE_LOCAL_FS", "true").lower() == "true"
+    
+    if use_local_fs:
+        local_lakehouse_dir = os.path.join(root_dir, "local_lakehouse")
+        adls_bronze_path = os.path.join(local_lakehouse_dir, "bronze", "trades").replace("\\", "/")
+        adls_silver_path = os.path.join(local_lakehouse_dir, "silver", "trades_delta").replace("\\", "/")
+        adls_dlq_path = os.path.join(local_lakehouse_dir, "silver", "dlq").replace("\\", "/")
+        adls_checkpoint_path = os.path.join(local_lakehouse_dir, "checkpoints", "silver").replace("\\", "/")
+        os.makedirs(adls_silver_path, exist_ok=True)
+    else:
+        adls_bronze_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/trades/"
+        adls_silver_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/trades_delta/"
+        adls_dlq_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/dlq/silver/"
+        adls_checkpoint_path = f"abfs://{silver_container}@{storage_account_name}.dfs.core.windows.net/checkpoints/silver/"
     
     return {
         "storage_account_name": storage_account_name,
@@ -40,5 +49,6 @@ def get_silver_config():
         "adls_bronze_path": adls_bronze_path,
         "adls_silver_path": adls_silver_path,
         "adls_dlq_path": adls_dlq_path,
-        "adls_checkpoint_path": adls_checkpoint_path
+        "adls_checkpoint_path": adls_checkpoint_path,
+        "use_local_fs": use_local_fs
     }

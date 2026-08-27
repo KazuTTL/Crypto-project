@@ -27,9 +27,11 @@ def get_spark_session(app_name="CryptoGoldLayer", config=None):
         os.environ["PATH"] = os.path.join(hadoop_home_abs, "bin") + os.pathsep + os.environ.get("PATH", "")
 
     packages = [
-        "io.delta:delta-spark_2.12:3.1.0",
-        "org.apache.hadoop:hadoop-azure:3.3.4"
+        "io.delta:delta-spark_2.12:3.1.0"
     ]
+    if config and not config.get("use_local_fs", True):
+        packages.append("org.apache.hadoop:hadoop-azure:3.3.4")
+
     logger.info(f"Các package Spark được sử dụng: {packages}")
 
     builder = SparkSession.builder \

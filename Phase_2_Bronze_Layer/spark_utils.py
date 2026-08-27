@@ -1,3 +1,5 @@
+import os
+import sys
 import json
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col
@@ -7,7 +9,9 @@ def get_spark_session(app_name, storage_account_name, storage_account_key, use_l
     """
     Khởi tạo SparkSession và cấu hình các connector cho Kafka, Azure ADLS Gen2 và Avro
     """
-    import os
+    os.environ["PYSPARK_PYTHON"] = sys.executable
+    os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
+
     # Thiết lập thư mục Hadoop giả lập cho Windows (chứa winutils.exe và hadoop.dll)
     # Mã nguồn sử dụng đường dẫn tương đối, nhưng tự động chuyển đổi sang tuyệt đối tại runtime để đáp ứng yêu cầu của JVM
     hadoop_home = "hadoop"
@@ -20,9 +24,11 @@ def get_spark_session(app_name, storage_account_name, storage_account_key, use_l
 
     packages = [
         "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0",    # Đọc stream từ Kafka
-        "org.apache.hadoop:hadoop-azure:3.3.4",                # Kết nối Azure ADLS Gen2
         "org.apache.spark:spark-avro_2.12:3.5.0"               # Giải mã dữ liệu Avro
     ]
+    if not use_local_fs:
+        packages.append("org.apache.hadoop:hadoop-azure:3.3.4") # Kết nối Azure ADLS Gen2
+
     # Spark Session
     spark = SparkSession.builder \
         .appName(app_name) \

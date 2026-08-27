@@ -62,8 +62,22 @@ def main():
         logger.error(f"Lỗi: Không thể đọc schema từ thư mục Bronze. Đảm bảo dữ liệu Bronze đã được sinh ra. Chi tiết lỗi: {e}")
         sys.exit(1)
         
-    # 1. Đọc stream từ thư mục Parquet
-    logger.info("Đang thiết lập stream đọc dữ liệu Bronze...")
+    # 1. Đọc dữ liệu từ thư mục Parquet
+    logger.info("Dang doc du lieu Bronze...")
+    if config.get("use_local_fs", False):
+        df_raw = spark.read.parquet(config["adls_bronze_path"])
+        df_transformed = clean_and_transform_data(df_raw)
+        df_validated = validate_data(df_transformed)
+        df_good = df_validated.filter(col("is_valid") == True).drop("is_valid").dropDuplicates(["trade_id"])
+        df_bad = df_validated.filter(col("is_valid") == False).drop("is_valid")
+        
+        logger.info("Bat dau ghi du lieu Silver...")
+        df_good.write.format("delta").partitionBy("symbol").mode("append").save(config["adls_silver_path"])
+        if df_bad.count() > 0:
+            df_bad.write.format("parquet").mode("append").save(config["adls_dlq_path"])
+        logger.info("Silver Job Hoan Thanh (Batch Local Mode).")
+        return
+
     df_raw = spark.readStream \
         .format("parquet") \
         .schema(bronze_schema) \
@@ -85,31 +99,34 @@ def main():
     df_bad = df_validated.filter(col("is_valid") == False).drop("is_valid")
     
     # 4. Ghi stream dữ liệu sạch vào Silver bằng Delta Lake
-    logger.info("Bắt đầu ghi dữ liệu Silver...")
+    logger.info("Bat dau ghi du lieu Silver...")
     query_good = df_good.writeStream \
         .format("delta") \
         .option("checkpointLocation", config["adls_checkpoint_path"]) \
         .partitionBy("symbol") \
         .outputMode("append") \
+        .trigger(availableNow=True) \
         .start(config["adls_silver_path"])
         
     # 5. Ghi stream dữ liệu lỗi vào DLQ
     dlq_checkpoint = config["adls_checkpoint_path"].replace("/silver/", "/dlq_silver/")
-    logger.info("Bắt đầu ghi dữ liệu lỗi vào DLQ...")
+    logger.info("Bat dau ghi du lieu loi vao DLQ...")
     query_bad = df_bad.writeStream \
         .format("parquet") \
         .option("checkpointLocation", dlq_checkpoint) \
         .outputMode("append") \
+        .trigger(availableNow=True) \
         .start(config["adls_dlq_path"])
         
-    logger.info("Silver Streaming Job đang chạy. Nhấn Ctrl+C để dừng.")
+    logger.info("Silver Job dang chay...")
     try:
-        spark.streams.awaitAnyTermination()
+        query_good.awaitTermination()
+        query_bad.awaitTermination()
     except KeyboardInterrupt:
-        logger.info("Đang dừng Silver Streaming Job...")
+        logger.info("Dang dung Silver Job...")
         for q in spark.streams.active:
             q.stop()
-        logger.info("Silver Streaming Job đã dừng.")
+        logger.info("Silver Job da dung.")
 
 if __name__ == "__main__":
     main()

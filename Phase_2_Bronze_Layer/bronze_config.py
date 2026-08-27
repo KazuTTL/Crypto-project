@@ -44,9 +44,16 @@ def get_bronze_config():
     storage_account_key = os.getenv("AZURE_STORAGE_ACCOUNT_KEY")
     bronze_container = os.getenv("AZURE_BRONZE_CONTAINER", "bronze")
     
-    # Path trên ADLS Gen2
-    adls_bronze_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/trades/"
-    adls_checkpoint_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/checkpoints/bronze/"
+    use_local_fs = os.getenv("USE_LOCAL_FS", "true").lower() == "true"
+    
+    if use_local_fs:
+        local_lakehouse_dir = os.path.join(root_dir, "local_lakehouse")
+        adls_bronze_path = os.path.join(local_lakehouse_dir, "bronze", "trades").replace("\\", "/")
+        adls_checkpoint_path = os.path.join(local_lakehouse_dir, "checkpoints", "bronze").replace("\\", "/")
+        os.makedirs(adls_bronze_path, exist_ok=True)
+    else:
+        adls_bronze_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/trades/"
+        adls_checkpoint_path = f"abfs://{bronze_container}@{storage_account_name}.dfs.core.windows.net/checkpoints/bronze/"
     
     return {
         "kafka_bootstrap_servers": kafka_bootstrap_servers,
@@ -55,5 +62,6 @@ def get_bronze_config():
         "storage_account_name": storage_account_name,
         "storage_account_key": storage_account_key,
         "adls_bronze_path": adls_bronze_path,
-        "adls_checkpoint_path": adls_checkpoint_path
+        "adls_checkpoint_path": adls_checkpoint_path,
+        "use_local_fs": use_local_fs
     }

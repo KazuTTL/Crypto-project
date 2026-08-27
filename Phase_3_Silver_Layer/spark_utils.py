@@ -1,10 +1,14 @@
 import os
+import sys
 from pyspark.sql import SparkSession
 
 def get_spark_session(app_name, storage_account_name, storage_account_key, use_local_fs=False):
     """
     Khởi tạo SparkSession và cấu hình các connector cho Azure ADLS Gen2 và Delta Lake
     """
+    os.environ["PYSPARK_PYTHON"] = sys.executable
+    os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
+
     # Thiết lập thư mục Hadoop giả lập cho Windows
     hadoop_home = "hadoop"
     if not os.path.exists(hadoop_home):
@@ -15,9 +19,11 @@ def get_spark_session(app_name, storage_account_name, storage_account_key, use_l
     os.environ["PATH"] = os.path.join(hadoop_home_abs, "bin") + os.pathsep + os.environ.get("PATH", "")
 
     packages = [
-        "io.delta:delta-spark_2.12:3.1.0",
-        "org.apache.hadoop:hadoop-azure:3.3.4"
+        "io.delta:delta-spark_2.12:3.1.0"
     ]
+    if not use_local_fs:
+        packages.append("org.apache.hadoop:hadoop-azure:3.3.4")
+
     
     spark = SparkSession.builder \
         .appName(app_name) \
